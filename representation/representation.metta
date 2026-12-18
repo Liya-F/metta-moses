@@ -28,14 +28,17 @@
 ;; The ITable is column-major, so the rows are read through Table.transpose and the
 ;; restricted rows are transposed back into columns.
 (= (restrictToIncorrect $exemplar (mkITable $columns $labels))
-   (let* (($expTree (preOrder $exemplar))
+   (let* (($expTree (preOrderExp $exemplar))
           ($len (List.length $labels))
+          ($rowCount (ITable.rowCount $columns))
+          ($itable (mkITable $columns $labels))
+          ($wrongIndices (filter-atom (genList 0 (- $rowCount 1)) $i
+                           (!= (evalTableRow $expTree $itable $i)
+                               (index-atom (index-atom $columns (- $len 1)) $i))))
           ($rows (Table.transpose $columns))
-          ($wrongRows (filter-atom $rows $row
-                        (!= (scoreTreeHelper $labels $expTree $row)
-                            (index-atom $row (- $len 1))))))
+          ($wrongRows (map-atom $wrongIndices $i (index-atom $rows $i))))
      (if (isConstantOutput $wrongRows $len)
-         (mkITable $columns $labels)
+         $itable
          (mkITable (Table.transpose (blankExemplarFeatures (treeFtsIndices $exemplar $labels) $wrongRows $len)) $labels))))
 
 ;; On the rows the exemplar gets wrong its own features still track the output, so
@@ -43,10 +46,14 @@
 ;; the search would never gain a new one. Classic blanks those columns rather than
 ;; dropping them: a constant column carries no mutual information so it is never
 ;; selected, and every remaining column keeps its index.
+;; Blank with each column's own first-row value so Bool, Enum, and Number types stay intact.
 (= (blankExemplarFeatures $fts $rows $len)
-   (map-atom $rows $row
-      (map-atom (genList 0 (- $len 1)) $i
-         (if (once (is-member $i $fts)) False (index-atom $row $i)))))
+   (if (== $rows ())
+       ()
+       (let $firstRow (car-atom $rows)
+         (map-atom $rows $row
+            (map-atom (genList 0 (- $len 1)) $i
+               (if (once (is-member $i $fts)) (index-atom $firstRow $i) (index-atom $row $i)))))))
 
 ;; True when the output column (last column) holds at most one distinct value.
 ;; The empty row set counts as constant, which covers the correct-everywhere case.
@@ -83,7 +90,10 @@
                               (let* (($diffFt (subtraction-atom $exemplarFts $ftSet))
                                     ;; ($_ (println! (diffffffff $diffFt)))
                                      ($ftNames (fsToNames $labels $diffFt))
-                                     ($prunedXmplr (pruneExemplar $exemplar $ftNames))
+                                     ($rawPruned (pruneExemplar $exemplar $ftNames))
+                                     ($prunedXmplr (case $rawPruned
+                                                     (((mkTree (mkNode cond) $_) (cleanCondTree $rawPruned))
+                                                      ($other $rawPruned))))
                                      ($finalArgs (subtraction-atom $ftSet $exemplarFts)))  
 
                                  ($prunedXmplr (fsToNames $labels $finalArgs))))
