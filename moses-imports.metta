@@ -67,6 +67,14 @@
 
 !(import! &self utilities/tree)
 
+;; ---- Enum / cond reduction rules (after utilities/tree for preOrder/buildTree) ----
+!(import! &self reduct/enum-reduct/enum-helpers)
+!(import! &self reduct/enum-reduct/reduce-cond-const)
+!(import! &self reduct/enum-reduct/reduce-cond-else)
+!(import! &self reduct/enum-reduct/reduce-cond-adjacent)
+!(import! &self reduct/enum-reduct/reduce-cond-arg)
+!(import! &self reduct/enum-reduct/enum-reduction)
+
 ;; ---- Scoring ----
 !(import! &self scoring/cacheSpace)
 !(import! &self scoring/fitness)
@@ -89,8 +97,8 @@
 !(import! &self feature-selection/similarity-scorers)
 !(import! &self feature-selection/select-top-features)
 !(import! &self feature-selection/simple)
-!(import! &self feature-selection/smd)
-!(import! &self feature-selection/incremental)
+!(import! &self feature-selection/incremental-feature-selection)
+!(import! &self feature-selection/stochasitc-maximum-dependency)
 !(import! &self feature-selection/random-feature-selection)
 !(import! &self scoring/precision-bscore)
 

@@ -94,7 +94,7 @@
 ;;   $itable: The input table
 ;;   the other parameters: see featureSetScorer
 ;; Returns: Scored InstanceSet
-;; (: transformFs (-> (InstanceSet $a) (ITable Bool) Number Number Number Number Bool Symbol (InstanceSet Cscore)))
+;; (: transformFs (-> (InstanceSet $a) (ITable $a) Number Number Number Number Bool Symbol (InstanceSet Cscore)))
 (= (transformFs (mkSInstSet $scoredInstList) $itable $miConf $prePenalty $preMinActivation $preMaxActivation $prePositive $scorerType)
 (let*
 (
@@ -150,7 +150,9 @@
 (= (featureSetScorer $itable $scorerType $miConf  $prePenalty $preMinActivation $preMaxActivation $prePositive $instList)
         ;; (trace! (Scoring with $scorerType for featureSelection $instList)
             (if (== $scorerType pre)
-                (applyPrecisionBasedScore $instList $itable $miConf $prePenalty $preMinActivation $preMaxActivation $prePositive ())
+                (if (isBoolTarget $itable)
+                    (applyPrecisionBasedScore $instList $itable $miConf $prePenalty $preMinActivation $preMaxActivation $prePositive ())
+                    (Error $itable "featureSetScorer: pre (precision_bscore) only supports Boolean targets; use mi for enum targets"))
                 (applyMutualInformationBasedScore $instList $itable $miConf ()))
         ;; )
     
