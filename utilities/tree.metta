@@ -334,14 +334,22 @@
 (= (alphabetSize (mkITable $rows $labels)) 
     (+ 3 (- (List.length $labels) 1)))                   
 
+;; True when a node value is an (mkEnum ...) constant.
+(= (isEnumNode $node)
+   (case $node (((mkEnum $_) True) ($other False))))
+
 ;; extract labels from a tree structure as list of symbols
 
 ;; (: extractArgs (-> (Tree $a) (List Symbol)))
 
 (= (extractArgs (mkTree (mkNode $node) $children))
-    (if (once (is-member $node (quote (AND OR NOT))))
-        (extractArgsFromList $children)         ;; if it's an operator, collect args from children
-        (cons $node ())))                       ;; else it's a literal, return it in a singleton list
+    (if (isEnumNode $node)
+        ()
+        (if (or (!= $children ()) (once (is-member $node (quote (AND OR NOT cond TRUE FALSE)))))
+            (extractArgsFromList $children)     ;; operator/cond: collect args from children
+            (if (== (get-metatype $node) Symbol)
+                (cons $node ())                 ;; feature label symbol
+                ()))))                          ;; constant (Bool/Number): ignore
     
 
 ;; apply the above function recursively across the tree's children
@@ -352,21 +360,53 @@
     (let $argLists (List.map extractArgs $children)
         (List.flatten $argLists)))
 
-;; treeFtsIndices -- extract integer indices of literals used in a tree
+;; treeFtsIndices -- extract sorted, deduplicated integer indices of literals used in a tree
+;; (matches C++ set<arity_t> and keeps filterTable index shifting valid).
 (= (treeFtsIndices $exemplar $labels)
-    (let $exemplarLabels (extractArgs $exemplar)
-        (map-atom $exemplarLabels $arg (List.index $labels $arg))))
+    (let* (($exemplarLabels (unique-atom (extractArgs $exemplar)))
+           ($indices (map-atom $exemplarLabels $arg (List.index $labels $arg))))
+      (msort $indices)))
 
 
 (= (pruneExemplar $exemplar $argSet)
     (foldl-atom $argSet $exemplar $acc $arg (removeLiteral $acc $arg)))   
-    
+
+;; True when a pruned predicate has no remaining literals (e.g. () or empty AND/OR/NOT).
+(= (isEmptyPred ()) True)
+(= (isEmptyPred (mkTree (mkNode $node) $children))
+   (if (once (is-member $node (quote (AND OR NOT))))
+       (if (== $children ())
+           True
+           (all (map-atom $children $c (isEmptyPred $c))))
+       False))
+
+;; Prune $symbol from cond's alternating (pred val ... default) children.
+;; Semantics: removing one literal from (AND A B) keeps (AND B) (treating A as True);
+;; removing all literals from a predicate drops the (pred, val) pair (avoiding an empty
+;; AND that would act as True and shadow all later branches).
+;; Note: post-pruning cond reduction (cleanCondTree) runs at the end of pruneExemplar.
+(= (removeLiteralCondChildren $children $symbol)
+   (if (== $children ())
+       ()
+       (let ($pred $t1) (decons-atom $children)
+         (if (== $t1 ())
+             (cons-atom $pred ())
+             (let* ((($val $rest) (decons-atom $t1))
+                    ($prunedPred (removeLiteral $pred $symbol))
+                    ($prunedRest (removeLiteralCondChildren $rest $symbol)))
+               (if (isEmptyPred $prunedPred)
+                   $prunedRest
+                   (cons-atom $prunedPred (cons-atom $val $prunedRest))))))))
 
 ;; (: removeLiteral (-> (Tree $a) Symbol (Tree $a)))
 
 (= (removeLiteral (mkTree (mkNode $node) $children) $symbol)
-    (if (once (is-member $node (quote (AND OR NOT))))
-        (mkTree (mkNode $node) (List.mapOverArg removeLiteral $children $symbol))
-        (if (== $node $symbol)
-            ()
-            (mkTree (mkNode $node) ()))))
+    (if (isEnumNode $node)
+        (mkTree (mkNode $node) ())
+        (if (== $node cond)
+            (mkTree (mkNode cond) (removeLiteralCondChildren $children $symbol))
+            (if (once (is-member $node (quote (AND OR NOT))))
+                (mkTree (mkNode $node) (List.mapOverArg removeLiteral $children $symbol))
+                (if (== $node $symbol)
+                    ()
+                    (mkTree (mkNode $node) ()))))))
