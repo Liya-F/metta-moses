@@ -25,7 +25,9 @@
             $scorerType         ;; Type of score needed for hillClimbing feature selection it might be mutualInformation or precision_bscore
             $featureSelectionDeme ;; working DemeSpace used by hill-climbing feature selection
 )
-        (let* (
+        (if (hasNumericInput (mkITable $table $labels))
+            (Error $algo "featureSelector: continuous inputs are not supported yet; use --fsAlgo=None")
+            (let* (
                 ;; ($_ (println! (debug Inside Feature Selection Main)))
                 ($exemplarFts (treeFtsIndices $exemplar $labels))       
                 ;; ($_ (println! (after treeFtsIndices)))
@@ -59,7 +61,7 @@
                 ;; ($_ (println! (quote (selectTopFts (mkITable $table $labels) $divPres -1 $multiDiversity $simScorer $cappedFtSetPop $nDeme))))
                 )
                 (selectTopFts (mkITable $table $labels) $divPres -1 $multiDiversity $simScorer $cappedFtSetPop $nDeme)
-        )
+        ))
 )                                                              
                                                                                                                                 
 (= (featureSelection
@@ -72,8 +74,10 @@
             $featureSelectionDeme ;; working DemeSpace used by hill-climbing feature selection
             ) 
 	(case $algo
-		((hc (let $initInstance (indicesToBits $initFts (- (List.length $labels) 1))     ;; seed the search with the initial features, all zeros when none are given
-		                      (hcFtSetPop (mkITable $table $labels) $initInstance $scorerType (defaultFsHyperparams) $featureSelectionDeme)))
+		((hc (if (and (== $scorerType pre) (not (isBoolTarget (mkITable $table $labels))))
+		         (Error $scorerType "featureSelection: pre (precision_bscore) only supports Boolean targets; use mi for enum targets")
+		         (let $initInstance (indicesToBits $initFts (- (List.length $labels) 1))     ;; seed the search with the initial features, all zeros when none are given
+		              (hcFtSetPop (mkITable $table $labels) $initInstance $scorerType (defaultFsHyperparams) $featureSelectionDeme))))
 
 		 (rd (randomFeatureSelection (mkITable $table $labels) $targetSize))                                       
 		 (sim (simpleFeatureSelector $th $targetSize False (mkITable $table $labels) ()))                           ;; False -- default value for using exp distribution for selection of top N features -- and start with empty feature list as initial features -- th here refers to the minimum score required for feature set to be selected
