@@ -43,6 +43,32 @@
 (= (indicesToBits $indices $length)
    (foldl-atom $indices (List.generate $length 0) $bits $i (List.replaceAt $bits $i 1)))
 
+;; True when the output column is empty or its first value is a Boolean (True/False).
+(= (isBoolTarget (mkITable $table $labels))
+   (let $targetCol (Table.getOutputColumn (mkITable $table $labels))
+     (if (== $targetCol ())
+         True
+         (let $val (car-atom $targetCol)
+           (or (== $val True) (== $val False))))))
+
+;; True when any input column's first value is a grounded non-Boolean (e.g. a number).
+(= (isNumericVal $val)
+   (and (== (get-metatype $val) Grounded)
+        (not (or (== $val True) (== $val False)))))
+
+(= (hasNumericInputCols () $_) False)
+(= (hasNumericInputCols (cons $col $cols) $n)
+   (if (<= $n 0)
+       False
+       (if (== $col ())
+           (hasNumericInputCols $cols (- $n 1))
+           (if (isNumericVal (car-atom $col))
+               True
+               (hasNumericInputCols $cols (- $n 1))))))
+
+(= (hasNumericInput (mkITable $table $labels))
+   (hasNumericInputCols $table (- (List.length $labels) 1)))
+
 ;; (: Table.getColumn (-> Number (List (List $a)) (List $a)))
 (= (Table.getColumn $i $table)
     (if (== $table ())
@@ -441,7 +467,6 @@
 (= (clamp $val $min $max)
    (if (< $val $min) $min
        (if (> $val $max) $max $val)))
-
 
 ;; Calculate confidence weighting factor based on feature set size
 ;; This implements fs_scorer_base::confidence() to prevent overfitting

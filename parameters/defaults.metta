@@ -100,6 +100,8 @@
 ;;   passing them will halt with a clear error.
 ;; fsAlgo: which feature-selection algorithm the deme expansion uses.
 ;;   Recognized values include: None, smd, sim, inc, rd, hc.
+;;   Default None matches C++'s outer enable_feature_selection = false (when
+;;   enabled, C++'s fs_params.algorithm defaults to simple).
 ;; fsScorerType: the score the hc feature selector maximizes: mi or pre.
 ;;   The other selectors score by mutual information directly and ignore it.
 !(add-atom &params (optAlgo hc))
