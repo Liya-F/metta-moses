@@ -31,7 +31,13 @@
 !(import! &self ../../reduct/action-reduct/reduce-action-properties)
 !(import! &self ../../reduct/action-reduct/action-reduction)
 
-!(import! &self ../../utilities/tree) 
+!(import! &self ../../utilities/tree)
+!(import! &self ../../reduct/enum-reduct/enum-helpers)
+!(import! &self ../../reduct/enum-reduct/reduce-cond-const)
+!(import! &self ../../reduct/enum-reduct/reduce-cond-else)
+!(import! &self ../../reduct/enum-reduct/reduce-cond-adjacent)
+!(import! &self ../../reduct/enum-reduct/reduce-cond-arg)
+!(import! &self ../../reduct/enum-reduct/enum-reduction)
 
 !(import! &self ../../scoring/action-registry)
 !(import! &self ../../representation/knob-representation)
@@ -48,6 +54,7 @@
 !(import! &self ../../scoring/boolean-ops)
 ;; restrictToIncorrect runs the exemplar over each row, so `evaluate` must be defined
 !(import! &self ../../scoring/fitness)
+!(import! &self ../../scoring/enum-ops)
 !(import! &self ../../scoring/bscore)
 !(import! &self ../../scoring/cscore)
 
@@ -288,6 +295,49 @@
 ;; (AND A B) is only ever wrong on rows whose output is True. Those rows carry no
 ;; mutual information with the output, so the full table is kept.
 !(assertEqual (restrictToIncorrect (xmplrAndAB) (orTable)) (orTable))
+
+;; Enum cond restrictToIncorrect: A determines first branch; rows where A=False
+;; are mispredicted as "blue" when target is "red" or "green". Column A is blanked
+;; to its first wrong-row value (False) while B and enum outputs stay intact.
+(= (enumCondTable)
+   (mkITable
+     ((True  False False)
+      (False True  False)
+      ((mkEnum "red") (mkEnum "red") (mkEnum "green")))
+     (A B Out)))
+
+(= (enumCondXmplr)
+   (buildTree (quote (cond A (mkEnum "red") (mkEnum "blue")))))
+
+!(assertEqual (restrictToIncorrect (enumCondXmplr) (enumCondTable))
+   (mkITable
+     ((False False)
+      (True  False)
+      ((mkEnum "red") (mkEnum "green")))
+     (A B Out)))
+
+;; All-correct cond exemplar: returns the untouched ITable.
+(= (enumCondExactTable)
+   (mkITable
+     ((True  False False)
+      (False True  False)
+      ((mkEnum "red") (mkEnum "blue") (mkEnum "blue")))
+     (A B Out)))
+
+!(assertEqual (restrictToIncorrect (enumCondXmplr) (enumCondExactTable)) (enumCondExactTable))
+
+;; Constant-output mispredictions: all wrong rows share (mkEnum "green") -> fallback to full table.
+(= (enumCondConstErrTable)
+   (mkITable
+     ((True  False False)
+      (False True  False)
+      ((mkEnum "red") (mkEnum "green") (mkEnum "green")))
+     (A B Out)))
+
+!(assertEqual (restrictToIncorrect (enumCondXmplr) (enumCondConstErrTable)) (enumCondConstErrTable))
+
+;; Empty-row guard for blankExemplarFeatures.
+!(assertEqual (blankExemplarFeatures (0) () 3) ())
 
 
 ;; !(assertEqual (representation 
