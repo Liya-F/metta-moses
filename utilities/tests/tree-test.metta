@@ -555,3 +555,58 @@
        ((mkTree (mkNode C) ()) (mkTree (mkNode D) ())))
      (mkTree (mkNode (mkEnum "blue")) ())
      (mkTree (mkNode (mkEnum "green")) ()))))
+
+;; cond-aware extractArgs, treeFtsIndices, removeLiteral, pruneExemplar
+!(assertEqual
+  (extractArgs
+    (buildTree (quote (cond (AND A (NOT B)) (mkEnum "red")
+                           (OR C D) (mkEnum "blue") (mkEnum "green")))))
+  (A B C D))
+
+!(assertEqual
+  (treeFtsIndices
+    (buildTree (quote (cond (AND A (NOT B)) (mkEnum "red")
+                           (OR C D) (mkEnum "blue") (mkEnum "green"))))
+    (A B C D Out))
+  (0 1 2 3))
+
+;; Pruning A drops A from (AND A B) while keeping the branch and (mkEnum "red").
+!(assertEqual
+  (pruneExemplar
+    (buildTree (quote (cond (AND A B) (mkEnum "red") C (mkEnum "blue") (mkEnum "green"))))
+    (A))
+  (buildTree (quote (cond (AND B) (mkEnum "red") C (mkEnum "blue") (mkEnum "green")))))
+
+;; Pruning all literals from a predicate drops the (pred, val) pair.
+!(assertEqual
+  (pruneExemplar
+    (buildTree (quote (cond (AND A B) (mkEnum "red") C (mkEnum "blue") (mkEnum "green"))))
+    (A B C))
+  (buildTree (quote (cond (mkEnum "green")))))
+
+;; TRUE and FALSE symbol constants are not returned as feature labels.
+!(assertEqual
+  (extractArgs
+    (buildTree (quote (cond (AND A TRUE) (mkEnum "red") FALSE (mkEnum "blue") (mkEnum "green")))))
+  (A))
+
+;; Numeric / continuous predicate nodes recurse cleanly and ignore numeric constants.
+!(assertEqual
+  (extractArgs
+    (buildTree (quote (cond (greater_than_zero (plus 2.5 (times -1 petal_length)))
+                           (mkEnum "Iris-setosa") (mkEnum "Iris-versicolor")))))
+  (petal_length))
+
+;; Nested emptied predicate (AND (NOT A) (OR A)) drops its (pred, val) pair.
+!(assertEqual
+  (pruneExemplar
+    (buildTree (quote (cond (AND (NOT A) (OR A)) (mkEnum "red") (mkEnum "green"))))
+    (A))
+  (buildTree (quote (cond (mkEnum "green")))))
+
+;; Out-of-order and repeated features in cond are deduplicated and sorted by index.
+!(assertEqual
+  (treeFtsIndices
+    (buildTree (quote (cond (AND D A) (mkEnum "red") (OR A C) (mkEnum "blue") (mkEnum "green"))))
+    (A B C D Out))
+  (0 2 3))
