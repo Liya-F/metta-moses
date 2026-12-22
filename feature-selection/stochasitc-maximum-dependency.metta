@@ -93,7 +93,8 @@
 
 
 (= (smd-feature-selection $Table $targetSize $threshold $topSize $initFeatures)
-   (if (<= $targetSize 0)
+   (let $_reset (reset-fs-lru)
+     (if (<= $targetSize 0)
        (let $allFeatures (range 0 (get-target-col $Table))
             (cons (cons (mi-score $Table $allFeatures) (cons $allFeatures ())) ()))
        (let* (($allFeatures (range 0 (get-target-col $Table)))
@@ -103,4 +104,4 @@
               ($initTops (cons (cons $initScore (cons $initFeatures ())) ())))
              (if (<= $actualNumFeatures 0)
                  $initTops
-                 (smd-step $Table $shuffledFeatures $actualNumFeatures $threshold $topSize (+ (size-atom $initFeatures) 1) $initScore $initTops)))))
+                 (smd-step $Table $shuffledFeatures $actualNumFeatures $threshold $topSize (+ (size-atom $initFeatures) 1) $initScore $initTops))))))

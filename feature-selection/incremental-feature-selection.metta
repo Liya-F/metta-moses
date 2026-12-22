@@ -135,6 +135,15 @@
 ;; Initialize state (call once at the top of your script):
 ;;   !(lru-init 128)
 
+;; Reset LRU cache for a new table run (entries are keyed by feature indices only),
+;; preserving any capacity previously configured via lru-init.
+(= (reset-fs-lru)
+   (let* (($cap (lru-get-capacity))
+          ($r1 (collapse (match &self (lru-entry $k $v $t) (remove-atom &self (lru-entry $k $v $t)))))
+          ($r2 (collapse (match &self (lru-tick $t) (remove-atom &self (lru-tick $t)))))
+          ($r3 (collapse (match &self (lru-capacity $c) (remove-atom &self (lru-capacity $c))))))
+     (lru-init $cap)))
+
 (= (lru-init $capacity)
    (let* (($_ (add-atom &self (lru-tick 0)))
           ($_ (add-atom &self (lru-capacity $capacity))))
@@ -229,11 +238,12 @@
                    (adaptive-incremental-selection $table $featuresSizeTarget $redThreshold $maxInteraction $nmin $nmax $epsilon)))))
 
 (= (incremental-feature-selection $table $threshold $targetSize $redThreshold $maxInteraction $epsilon)
-   (if (and (<= $threshold 0.0) (<= $targetSize 0))
-       (let $allFeatures (range 0 (get-target-col $table))
-            (cons (cons (cached-mi-score $table $allFeatures) (cons $allFeatures ())) ()))
-       (if (> $targetSize 0)
-           ;; Use adaptive (binary search for target size) 
-           (adaptive-incremental-selection $table $targetSize $redThreshold $maxInteraction 0.0 1.0 $epsilon)
-           ;; Use plain incremental (threshold-based) 
-           (simple-incremental-selection $table $threshold $redThreshold $maxInteraction))))
+   (let $_reset (reset-fs-lru)
+     (if (and (<= $threshold 0.0) (<= $targetSize 0))
+         (let $allFeatures (range 0 (get-target-col $table))
+              (cons (cons (cached-mi-score $table $allFeatures) (cons $allFeatures ())) ()))
+         (if (> $targetSize 0)
+             ;; Use adaptive (binary search for target size)
+             (adaptive-incremental-selection $table $targetSize $redThreshold $maxInteraction 0.0 1.0 $epsilon)
+             ;; Use plain incremental (threshold-based)
+             (simple-incremental-selection $table $threshold $redThreshold $maxInteraction)))))

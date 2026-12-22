@@ -139,7 +139,7 @@
 
 ;; Similar to sampleNeighbor above, but for feature selection.
 ;; It caps the distance at the instance length, because lazyRandomSelector fails for a larger distance.
-;; (: sampleNeighborFs (-> Number Number (ITable Bool) Instance Instance))
+;; (: sampleNeighborFs (-> Number Number (ITable $a) Instance Instance))
 (= (sampleNeighborFs $n $dist (mkITable (cons $column $columns) $labels) (mkInst $centralInst))
         (let* 
             (
@@ -208,7 +208,7 @@
 
 ;; Similar to sampleFromNeighborhood above, but for feature selection.
 ;; It uses sampleNeighborFs to sample from the neighborhood.
-;; (: sampleFromNeighborhoodFs (-> Number Number (ITable Bool) Instance (List Instance)))
+;; (: sampleFromNeighborhoodFs (-> Number Number (ITable $a) Instance (List Instance)))
 (= (sampleFromNeighborhoodFs $sampleSize $dist $itable $inst)
    (let* (
           ($indices (genList (- $sampleSize 1)))
@@ -313,7 +313,7 @@
 ;; It uses countNeighborhoodFs, sampleFromNeighborhoodFs and initInstScoreFs.
 ;; The multiplicity is 2 (the values 0 and 1). The DemeSpace update is the same.
 
-;; (: sampleNewInstancesFs (-> Number Number Instance (ITable Bool) DemeSpace Number ((InstanceSet $a) Number)))
+;; (: sampleNewInstancesFs (-> Number Number Instance (ITable $a) DemeSpace Number ((InstanceSet $a) Number)))
 (= (sampleNewInstancesFs $totalNeighbors $numNewInstances $centerInst $itable $demeSpace $dist)
    (let*
      (
